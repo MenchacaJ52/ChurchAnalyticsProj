@@ -44,7 +44,26 @@ class Church(models.Model):
         super().save(*args, **kwargs)
 
 
-class Membership(models.Model):
+class TenantQuerySet(models.QuerySet):
+    def for_church(self, church):
+        return self.filter(church=church)
+
+
+class TenantModel(models.Model):
+    church = models.ForeignKey(
+        Church,
+        on_delete=models.CASCADE,
+        related_name="%(class)ss",
+        verbose_name=_("church"),
+    )
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+
+class Membership(TenantModel):
     class Role(models.TextChoices):
         PASTOR = "pastor", _("Pastor/Admin")
         TREASURER = "treasurer", _("Treasurer")
