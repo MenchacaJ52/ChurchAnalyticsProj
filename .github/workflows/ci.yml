@@ -31,6 +31,7 @@ jobs:
       DJANGO_SECRET_KEY: ci-only-not-secret
       DJANGO_DEBUG: "False"
       DATABASE_URL: postgres://koinonia:koinonia@localhost:5432/koinonia
+      JWT_SECRET: ci-only-not-secret-padded-to-32-bytes
 
     steps:
       - uses: actions/checkout@v4
