@@ -1,5 +1,6 @@
 from zoneinfo import available_timezones
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
@@ -41,3 +42,39 @@ class Church(models.Model):
                 n += 1
             self.slug = candidate
         super().save(*args, **kwargs)
+
+
+class Membership(models.Model):
+    class Role(models.TextChoices):
+        PASTOR = "pastor", _("Pastor/Admin")
+        TREASURER = "treasurer", _("Treasurer")
+        STAFF = "staff", _("Staff")
+        VOLUNTEER = "volunteer", _("Volunteer")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+        verbose_name=_("user"),
+    )
+    church = models.ForeignKey(
+        Church,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+        verbose_name=_("church"),
+    )
+    role = models.CharField(
+        _("role"),
+        max_length=20,
+        choices=Role.choices,
+        default=Role.VOLUNTEER,
+    )
+    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "church"], name="unique_user_per_church")
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.church} ({self.get_role_display()})"
