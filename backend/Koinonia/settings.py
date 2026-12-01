@@ -14,7 +14,7 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_ALLOWED_HOSTS=(list, []),
 )
-environ.Env.read_env(REPO_ROOT / ".env")
+environ.Env.read_env(REPO_ROOT / ".env", overwrite=True)
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
