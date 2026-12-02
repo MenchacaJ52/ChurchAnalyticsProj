@@ -70,3 +70,18 @@ def login(request, data: LoginIn):
             "role": membership.role,
         },
     )
+
+
+class MeOut(Schema):
+    email: str
+    church: ChurchOut
+    role: str
+
+
+@router.get("/me", response=MeOut)
+def me(request):
+    return {
+        "email": request.user.email,
+        "church": request.church,
+        "role": request.membership.role,
+    }
