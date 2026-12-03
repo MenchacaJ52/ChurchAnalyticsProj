@@ -37,6 +37,19 @@ class ErrorOut(Schema):
     detail: str
 
 
+class SwitchChurchIn(Schema):
+    church: str
+
+
+def token_response(membership):
+    return {
+        "access_token": create_token(membership.user, membership.church),
+        "expires_in": settings.JWT_ACCESS_TOKEN_MINUTES * 60,
+        "church": membership.church,
+        "role": membership.role,
+    }
+
+
 @router.post("/login", auth=None, response={200: TokenOut, 400: ChooseChurchOut, 401: ErrorOut})
 def login(request, data: LoginIn):
     user = authenticate(request, email=data.email, password=data.password)
@@ -60,16 +73,7 @@ def login(request, data: LoginIn):
                 },
             )
         membership = memberships.first()
-    token = create_token(user, membership.church)
-    return Status(
-        200,
-        {
-            "access_token": token,
-            "expires_in": settings.JWT_ACCESS_TOKEN_MINUTES * 60,
-            "church": membership.church,
-            "role": membership.role,
-        },
-    )
+    return Status(200, token_response(membership))
 
 
 class MeOut(Schema):
@@ -85,3 +89,15 @@ def me(request):
         "church": request.church,
         "role": request.membership.role,
     }
+
+
+@router.post("/switch-church", response={200: TokenOut, 403: ErrorOut})
+def switch_church(request, data: SwitchChurchIn):
+    membership = (
+        Membership.objects.filter(user=request.user, church__slug=data.church)
+        .select_related("church")
+        .first()
+    )
+    if membership is None:
+        return Status(403, {"detail": "You are not a member of this church"})
+    return Status(200, token_response(membership))
