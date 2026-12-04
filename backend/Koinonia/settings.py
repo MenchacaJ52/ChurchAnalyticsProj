@@ -14,11 +14,14 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_ALLOWED_HOSTS=(list, []),
 )
-environ.Env.read_env(REPO_ROOT / ".env")
+environ.Env.read_env(REPO_ROOT / ".env", overwrite=True)
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
+JWT_SECRET = env("JWT_SECRET")
+JWT_ALGORITHM = "HS256"
+JWT_ACCESS_TOKEN_MINUTES = env.int("JWT_ACCESS_TOKEN_MINUTES", default=60)
 
 
 # Application definition
@@ -32,6 +35,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Local apps
     "accounts",
+    "churches",
 ]
 
 MIDDLEWARE = [
