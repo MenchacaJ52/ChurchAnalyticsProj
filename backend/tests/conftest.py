@@ -1,7 +1,10 @@
+from datetime import time
+
 import pytest
 
 from accounts.models import User
 from accounts.tokens import create_token
+from attendance.models import Service
 from churches.models import Church, Membership
 
 PASSWORD = "right-pass-123"
@@ -42,6 +45,23 @@ def pastor_of_a(church_a):
 def outsider_in_b(db, church_b):
     outsider = User.objects.create_user(email="outsider-b@example.com", password=PASSWORD)
     return Membership.objects.create(user=outsider, church=church_b)
+
+
+@pytest.fixture
+def service_a(church_a):
+    return Service.objects.create(
+        church=church_a, name="Sunday 9am", day_of_week=Service.Day.SUNDAY, start_time=time(9, 0)
+    )
+
+
+@pytest.fixture
+def service_b(church_b):
+    return Service.objects.create(
+        church=church_b,
+        name="Saturday 6pm",
+        day_of_week=Service.Day.SATURDAY,
+        start_time=time(18, 0),
+    )
 
 
 def auth_headers(membership):
