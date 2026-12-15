@@ -1,10 +1,11 @@
-from datetime import time
+import datetime
 
 from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
 from ninja import Field, Router, Schema, Status
 
 from accounts.auth import require_role
-from attendance.models import Service
+from attendance.models import AttendanceRecord, Service
 from churches.models import Membership
 
 router = Router(tags=["attendance"])
@@ -13,19 +14,34 @@ router = Router(tags=["attendance"])
 class ServiceIn(Schema):
     name: str = Field(..., min_length=1, max_length=100)
     day_of_week: Service.Day
-    start_time: time
+    start_time: datetime.time
 
 
 class ServiceOut(Schema):
     id: int
     name: str
     day_of_week: int
-    start_time: time
+    start_time: datetime.time
     is_active: bool
 
 
 class ErrorOut(Schema):
     detail: str
+
+
+class AttendanceIn(Schema):
+    service_id: int
+    date: datetime.date
+    headcount: int = Field(..., ge=0, le=100_000)
+    notes: str = ""
+
+
+class AttendanceOut(Schema):
+    id: int
+    service_id: int
+    date: datetime.date
+    headcount: int
+    notes: str
 
 
 @router.get("/services", response=list[ServiceOut])
@@ -47,3 +63,38 @@ def create_service(request, data: ServiceIn):
     except IntegrityError:
         return Status(409, {"detail": "A service with this name already exists."})
     return Status(201, service)
+
+
+@router.post("/attendance", response={201: AttendanceOut, 409: ErrorOut})
+def create_attendance(request, data: AttendanceIn):
+    service = get_object_or_404(Service.objects.for_church(request.church), id=data.service_id)
+    try:
+        with transaction.atomic():
+            record = AttendanceRecord.objects.create(
+                church=request.church,
+                service=service,
+                recorded_by=request.user,
+                date=data.date,
+                headcount=data.headcount,
+                notes=data.notes,
+            )
+    except IntegrityError:
+        return Status(409, {"detail": "Attendance for this service and date is already recorded."})
+    return Status(201, record)
+
+
+@router.get("/attendance", response=list[AttendanceOut])
+def list_attendance(
+    request,
+    start: datetime.date | None = None,
+    end: datetime.date | None = None,
+    service_id: int | None = None,
+):
+    records = AttendanceRecord.objects.for_church(request.church)
+    if start is not None:
+        records = records.filter(date__gte=start)
+    if end is not None:
+        records = records.filter(date__lte=end)
+    if service_id is not None:
+        records = records.filter(service_id=service_id)
+    return records.order_by("-date", "service_id")

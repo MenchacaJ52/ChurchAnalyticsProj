@@ -1,10 +1,10 @@
-from datetime import time
+from datetime import date, time
 
 import pytest
 
 from accounts.models import User
 from accounts.tokens import create_token
-from attendance.models import Service
+from attendance.models import AttendanceRecord, Service
 from churches.models import Church, Membership
 
 PASSWORD = "right-pass-123"
@@ -61,6 +61,20 @@ def service_b(church_b):
         name="Saturday 6pm",
         day_of_week=Service.Day.SATURDAY,
         start_time=time(18, 0),
+    )
+
+
+@pytest.fixture
+def record_a(service_a):
+    return AttendanceRecord.objects.create(
+        church=service_a.church, service=service_a, date=date(2026, 1, 4), headcount=120
+    )
+
+
+@pytest.fixture
+def record_b(service_b):
+    return AttendanceRecord.objects.create(
+        church=service_b.church, service=service_b, date=date(2026, 1, 3), headcount=80
     )
 
 
