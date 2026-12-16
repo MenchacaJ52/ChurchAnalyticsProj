@@ -1,8 +1,11 @@
 import datetime
 
 from django.db import IntegrityError, transaction
+from django.db.models import Sum
+from django.db.models.functions import TruncWeek
 from django.shortcuts import get_object_or_404
-from ninja import Field, Router, Schema, Status
+from django.utils import timezone
+from ninja import Field, Query, Router, Schema, Status
 
 from accounts.auth import require_role
 from attendance.models import AttendanceRecord, Service
@@ -47,6 +50,11 @@ class AttendanceOut(Schema):
 class AttendanceUpdate(Schema):
     headcount: int = Field(None, ge=0, le=100_000)
     notes: str = None
+
+
+class WeeklyTotal(Schema):
+    week_start: datetime.date
+    total: int
 
 
 @router.get("/services", response=list[ServiceOut])
@@ -103,6 +111,21 @@ def list_attendance(
     if service_id is not None:
         records = records.filter(service_id=service_id)
     return records.order_by("-date", "service_id")
+
+
+@router.get("/attendance/summary", response=list[WeeklyTotal])
+def attendance_summary(request, weeks: int = Query(12, ge=1, le=104)):
+    today = timezone.localdate()
+    this_monday = today - datetime.timedelta(days=today.weekday())
+    first_monday = this_monday - datetime.timedelta(weeks=weeks - 1)
+    return (
+        AttendanceRecord.objects.for_church(request.church)
+        .filter(date__gte=first_monday)
+        .annotate(week_start=TruncWeek("date"))
+        .values("week_start")
+        .annotate(total=Sum("headcount"))
+        .order_by("week_start")
+    )
 
 
 @router.patch("/attendance/{record_id}", response=AttendanceOut)
