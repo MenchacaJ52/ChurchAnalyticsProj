@@ -44,6 +44,11 @@ class AttendanceOut(Schema):
     notes: str
 
 
+class AttendanceUpdate(Schema):
+    headcount: int = Field(None, ge=0, le=100_000)
+    notes: str = None
+
+
 @router.get("/services", response=list[ServiceOut])
 def list_services(request):
     return Service.objects.for_church(request.church).order_by("day_of_week", "start_time")
@@ -98,3 +103,21 @@ def list_attendance(
     if service_id is not None:
         records = records.filter(service_id=service_id)
     return records.order_by("-date", "service_id")
+
+
+@router.patch("/attendance/{record_id}", response=AttendanceOut)
+def update_attendance(request, record_id: int, data: AttendanceUpdate):
+    require_role(request, Membership.Role.PASTOR, Membership.Role.STAFF)
+    record = get_object_or_404(AttendanceRecord.objects.for_church(request.church), id=record_id)
+    for field, value in data.dict(exclude_unset=True).items():
+        setattr(record, field, value)
+    record.save()
+    return record
+
+
+@router.delete("/attendance/{record_id}", response={204: None})
+def delete_attendance(request, record_id: int):
+    require_role(request, Membership.Role.PASTOR, Membership.Role.STAFF)
+    record = get_object_or_404(AttendanceRecord.objects.for_church(request.church), id=record_id)
+    record.delete()
+    return Status(204, None)

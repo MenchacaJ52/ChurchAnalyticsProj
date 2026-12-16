@@ -78,6 +78,12 @@ def record_b(service_b):
     )
 
 
+@pytest.fixture
+def staff_of_a(church_a):
+    staff = User.objects.create_user(email="staff-a@example.com", password=PASSWORD)
+    return Membership.objects.create(user=staff, church=church_a, role=Membership.Role.STAFF)
+
+
 def auth_headers(membership):
     token = create_token(membership.user, membership.church)
     return {"Authorization": f"Bearer {token}"}

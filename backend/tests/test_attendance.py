@@ -77,3 +77,87 @@ def test_no_token(client):
     response = client.get(URL)
 
     assert response.status_code == 401
+
+
+def update(client, membership, record, **fields):
+    return client.patch(
+        f"{URL}/{record.id}",
+        fields,
+        content_type="application/json",
+        headers=auth_headers(membership),
+    )
+
+
+def delete(client, membership, record):
+    return client.delete(f"{URL}/{record.id}", headers=auth_headers(membership))
+
+
+def test_pastor_cannot_edit_another_churchs_record(client, pastor_of_a, record_b):
+    response = update(client, pastor_of_a, record_b, headcount=999)
+
+    assert response.status_code == 404
+    record_b.refresh_from_db()
+    assert record_b.headcount == 80
+
+
+def test_pastor_edits_record(client, pastor_of_a, record_a):
+    response = update(client, pastor_of_a, record_a, headcount=999)
+
+    assert response.status_code == 200
+    record_a.refresh_from_db()
+    assert record_a.headcount == 999
+
+
+def test_staff_edits_record(client, staff_of_a, record_a):
+    response = update(client, staff_of_a, record_a, headcount=888)
+
+    assert response.status_code == 200
+    record_a.refresh_from_db()
+    assert record_a.headcount == 888
+
+
+def test_headcount_alone_leaves_notes_unchanged(client, staff_of_a, record_a):
+    record_a.notes = "Easter service"
+    record_a.save()
+
+    response = update(client, staff_of_a, record_a, headcount=777)
+
+    assert response.status_code == 200
+    record_a.refresh_from_db()
+    assert record_a.headcount == 777
+    assert record_a.notes == "Easter service"
+
+
+def test_headcount_equals_none_results_422(client, pastor_of_a, record_a):
+    response = update(client, pastor_of_a, record_a, headcount=None)
+
+    assert response.status_code == 422
+
+
+def test_volunteer_cannot_edit_record(client, member_of_a, record_a):
+    response = update(client, member_of_a, record_a, headcount=999)
+
+    assert response.status_code == 403
+    record_a.refresh_from_db()
+    assert record_a.headcount == 120
+
+
+def test_pastor_deletes_record(client, pastor_of_a, record_a):
+    response = delete(client, pastor_of_a, record_a)
+
+    assert response.status_code == 204
+    assert not AttendanceRecord.objects.filter(id=record_a.id).exists()
+
+
+def test_pastor_cannot_delete_another_churchs_record(client, pastor_of_a, record_b):
+    response = delete(client, pastor_of_a, record_b)
+
+    assert response.status_code == 404
+    assert AttendanceRecord.objects.filter(id=record_b.id).exists()
+
+
+def test_volunteer_cannot_delete_record(client, member_of_a, record_a):
+    response = delete(client, member_of_a, record_a)
+
+    assert response.status_code == 403
+    assert AttendanceRecord.objects.filter(id=record_a.id).exists()

@@ -58,3 +58,9 @@ def test_no_token_returns_401(client):
     response = client.get(URL)
 
     assert response.status_code == 401
+
+
+def test_staff_can_create_service(client, staff_of_a):
+    response = create(client, staff_of_a)
+
+    assert response.status_code == 201
